@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head><title>API Test</title></head>
+<body style="background:#1a1a1a;color:#ccc;padding:20px;font-family:monospace">
+  <h1>API Status Test</h1>
+  <p id="status">Testing...</p>
+  <pre id="health"></pre>
+  <script>
+    fetch('/health')
+      .then(r => r.json())
+      .then(d => {
+        document.getElementById('status').textContent = 'API Status: OK';
+        document.getElementById('health').textContent = JSON.stringify(d, null, 2);
+      })
+      .catch(e => {
+        document.getElementById('status').textContent = 'API Error: ' + e;
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PF2e Rules Assistant</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+  <style>
+    :root {
+      --bg:         #0d0d1a;
+      --surface:    #141428;
+      --card:       #1a1a35;
+      --card2:      #0f1e40;
+      --accent:     #c8392b;
+      --accent-dim: #8b1c12;
+      --gold:       #d4a017;
+      --gold-dim:   #9b7310;
+      --blue:       #2563eb;
+      --blue-dim:   #1e4bb8;
+      --text:       #e8e6e3;
+      --text-dim:   #7a7890;
+      --border:     #252545;
+      --radius:     12px;
+      --font:       'Segoe UI', system-ui, sans-serif;
+
+      /* Edition colors */
+      --rm-color:   #3b82f6;   /* blue   – Remaster */
+      --lg-color:   #d97706;   /* amber  – Legacy   */
+      --both-color: #6b7280;   /* gray   – Both     */
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent), var(--gold));
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 900; color: #fff;
+      flex-shrink: 0;
+    }
+    h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.01em; }
+    .subtitle { font-size: 0.72rem; color: var(--text-dim); margin-top: 1px; }
+
+    .header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Edition filter pills */
+    .edition-group { display: flex; align-items: center; gap: 4px; }
+    .edition-label { font-size: 0.72rem; color: var(--text-dim); margin-right: 4px; white-space: nowrap; }
+    .edition-pill {
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+      background: transparent;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .edition-pill:hover { opacity: 0.9; }
+    .edition-pill.active-both     { border-color: var(--both-color); color: var(--text); background: rgba(107,114,128,0.18); }
+    .edition-pill.active-remaster { border-color: var(--rm-color);   color: #93c5fd;     background: rgba(59,130,246,0.15); }
+    .edition-pill.active-legacy   { border-color: var(--lg-color);   color: #fbbf24;     background: rgba(217,119,6,0.15);  }
+
+    /* Provider select */
+    select {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    /* Status dot */
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #444; flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .status-dot.ok  { background: #22c55e; }
+    .status-dot.err { background: var(--accent); }
+
+    /* ── Messages ────────────────────────────────────────────────────────── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 900px;
+      width: 100%;
+      align-self: center;
+    }
+    .message.user { flex-direction: row-reverse; align-self: flex-end; max-width: 680px; }
+
+    .avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .user .avatar { background: var(--accent-dim); color: #fff; }
+    .bot  .avatar { background: var(--card2);      color: var(--gold); border: 1px solid var(--border); }
+
+    .bubble {
+      padding: 13px 16px;
+      border-radius: var(--radius);
+      line-height: 1.65;
+      font-size: 0.91rem;
+      max-width: 100%;
+    }
+    .user .bubble { background: var(--card2); border-bottom-right-radius: 4px; }
+    .bot  .bubble {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+      flex: 1;
+    }
+
+    /* Markdown */
+    .bubble p   { margin-bottom: 0.6em; }
+    .bubble p:last-child { margin-bottom: 0; }
+    .bubble ul, .bubble ol { padding-left: 1.5em; margin-bottom: 0.6em; }
+    .bubble li  { margin-bottom: 0.25em; }
+    .bubble h2, .bubble h3 { margin: 0.8em 0 0.4em; color: var(--gold); }
+    .bubble strong { color: #fff; }
+    .bubble em { color: #a8c8f8; }
+    .bubble code {
+      background: #0a0a1e; border-radius: 4px;
+      padding: 1px 5px; font-size: 0.86em; color: #7dd3fc;
+    }
+    .bubble pre { background: #0a0a1e; border-radius: 8px; padding: 12px; overflow-x: auto; margin: 0.5em 0; }
+    .bubble blockquote { border-left: 3px solid var(--gold); padding-left: 10px; color: var(--text-dim); margin: 0.5em 0; }
+    .bubble hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+
+    /* Edition badge in bot messages */
+    .edition-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+      margin-bottom: 8px;
+      letter-spacing: 0.05em;
+    }
+    .badge-remaster { background: rgba(59,130,246,0.2); color: #93c5fd; border: 1px solid #3b82f6; }
+    .badge-legacy   { background: rgba(217,119,6,0.2);  color: #fbbf24; border: 1px solid #d97706; }
+    .badge-both     { background: rgba(107,114,128,0.2);color: #d1d5db; border: 1px solid #6b7280; }
+
+    /* Sources */
+    .sources-row { margin-top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sources-btn {
+      background: none; border: 1px solid var(--border);
+      color: var(--text-dim); border-radius: 6px;
+      padding: 3px 9px; font-size: 0.73rem;
+      cursor: pointer; transition: border-color 0.2s;
+    }
+    .sources-btn:hover { border-color: var(--gold); color: var(--text); }
+    .filter-used { font-size: 0.68rem; color: var(--text-dim); }
+    .sources-list { display: none; margin-top: 8px; }
+    .sources-list.open { display: block; }
+    .source-item {
+      font-size: 0.77rem; line-height: 1.5;
+      margin-bottom: 7px; padding: 7px 10px;
+      border-radius: 7px; background: rgba(0,0,0,0.3);
+      border-left: 3px solid var(--border);
+    }
+    .source-item.edition-remaster { border-left-color: var(--rm-color); }
+    .source-item.edition-legacy   { border-left-color: var(--lg-color); }
+    .source-item.edition-both     { border-left-color: var(--both-color); }
+    .source-item a { color: #7dd3fc; text-decoration: none; }
+    .source-item a:hover { text-decoration: underline; }
+    .source-meta { color: var(--text-dim); font-size: 0.72rem; }
+
+    /* Typing */
+    .typing { display: flex; align-items: center; gap: 5px; padding: 6px 2px; }
+    .typing span {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--gold); opacity: 0.4;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40%            { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* Welcome */
+    #welcome {
+      text-align: center; margin: auto;
+      max-width: 560px; padding: 40px 20px;
+    }
+    #welcome .big-logo { font-size: 52px; margin-bottom: 14px; }
+    #welcome h2 { font-size: 1.4rem; margin-bottom: 6px; }
+    #welcome p  { color: var(--text-dim); font-size: 0.88rem; margin-bottom: 20px; }
+
+    /* Edition legend */
+    .legend { display: flex; gap: 16px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.78rem; color: var(--text-dim); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .legend-dot.rm { background: var(--rm-color); }
+    .legend-dot.lg { background: var(--lg-color); }
+
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .suggestion-group { width: 100%; }
+    .suggestion-group-label { font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+    .suggestion {
+      display: inline-block;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 13px;
+      font-size: 0.81rem; cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin: 3px;
+    }
+    .suggestion:hover { border-color: var(--gold); background: rgba(212,160,23,0.08); }
+    .suggestion.rm { border-color: rgba(59,130,246,0.3); }
+    .suggestion.rm:hover { border-color: var(--rm-color); background: rgba(59,130,246,0.08); }
+    .suggestion.lg { border-color: rgba(217,119,6,0.3); }
+    .suggestion.lg:hover { border-color: var(--lg-color); background: rgba(217,119,6,0.08); }
+
+    /* ── Input bar ───────────────────────────────────────────────────────── */
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 14px 18px;
+      flex-shrink: 0;
+    }
+    .input-row {
+      display: flex; gap: 9px; align-items: flex-end;
+      max-width: 900px; margin: 0 auto;
+    }
+    textarea {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.91rem;
+      padding: 11px 15px;
+      resize: none;
+      min-height: 46px; max-height: 200px;
+      outline: none; transition: border-color 0.2s;
+    }
+    textarea:focus { border-color: var(--gold); }
+    textarea::placeholder { color: var(--text-dim); }
+    button#send {
+      background: var(--accent);
+      border: none; border-radius: var(--radius);
+      color: #fff; cursor: pointer;
+      font-size: 1.1rem; font-weight: 700;
+      width: 46px; height: 46px;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.1s;
+      flex-shrink: 0;
+    }
+    button#send:hover:not(:disabled) { background: var(--accent-dim); }
+    button#send:active { transform: scale(0.95); }
+    button#send:disabled { background: #333; cursor: not-allowed; }
+    .hint { text-align: center; font-size: 0.7rem; color: var(--text-dim); margin-top: 7px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────────────────────── -->
+<header>
+  <div class="header-left">
+    <div class="logo">⚔</div>
+    <div>
+      <h1>PF2e Rules Assistant</h1>
+      <div class="subtitle">Legacy &amp; Remaster · Full Knowledge Base</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <!-- Edition filter -->
+    <div class="edition-group">
+      <span class="edition-label">Edition:</span>
+      <button class="edition-pill active-both"     id="pill-both"     onclick="setEdition('both')">⚪ Both</button>
+      <button class="edition-pill"                  id="pill-remaster" onclick="setEdition('remaster')">🔵 Remaster</button>
+      <button class="edition-pill"                  id="pill-legacy"   onclick="setEdition('legacy')">🟡 Legacy</button>
+    </div>
+    <!-- LLM provider -->
+    <select id="providerSelect">
+      <option value="claude">Claude</option>
+      <option value="openai">GPT-4o</option>
+    </select>
+    <!-- Status -->
+    <span class="status-dot" id="statusDot" title="Checking…"></span>
+  </div>
+</header>
+
+<!-- ── Messages ────────────────────────────────────────────────────────────── -->
+<div id="messages">
+  <div id="welcome">
+    <div class="big-logo">📖</div>
+    <h2>Ask about PF2e rules</h2>
+    <p>Full coverage of both <strong>Legacy</strong> (CRB era) and <strong>Remaster</strong> (2023+) editions. Filter by edition using the buttons above, or ask freely and get answers covering both.</p>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot rm"></div> Remaster (Player Core / GM Core / Monster Core / PC2)</div>
+      <div class="legend-item"><div class="legend-dot lg"></div> Legacy (CRB / APG / Bestiaries / expansion books)</div>
+    </div>
+
+    <div class="suggestions">
+      <div class="suggestion-group">
+        <div class="suggestion-group-label">🔵 Remaster Questions</div>
+        <span class="suggestion rm" onclick="submitSuggestion(this, 'remaster')">How does Sanctification replace Alignment?</span>
+        <span class="suggestion rm" onclick="submitSuggestion(this, 'remaster')">What is Force Barrage? (remaster magic missile)</span>
+        <span class="suggestion rm" onclick="submitSuggestion(this, 'remaster')">Explain the Remaster Champion class</span>
+        <span class="suggestion rm" onclick="submitSuggestion(this, 'remaster')">What changed in the Wizard remaster?</span>
+      </div>
+      <div class="suggestion-group" style="margin-top:10px">
+        <div class="suggestion-group-label">🟡 Legacy Questions</div>
+        <span class="suggestion lg" onclick="submitSuggestion(this, 'legacy')">How does alignment work? (Legacy)</span>
+        <span class="suggestion lg" onclick="submitSuggestion(this, 'legacy')">What is Magic Missile? (Legacy spell)</span>
+        <span class="suggestion lg" onclick="submitSuggestion(this, 'legacy')">Explain the Legacy Champion causes</span>
+      </div>
+      <div class="suggestion-group" style="margin-top:10px">
+        <div class="suggestion-group-label">⚪ General Rules (Both editions)</div>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">What does the Frightened condition do?</span>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">Explain the three-action economy</span>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">How does persistent damage work?</span>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">What is Multiple Attack Penalty (MAP)?</span>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">How does the Aid action work?</span>
+        <span class="suggestion" onclick="submitSuggestion(this, null)">Explain critical hits and specialization</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Input bar ────────────────────────────────────────────────────────────── -->
+<footer>
+  <div class="input-row">
+    <textarea
+      id="input"
+      placeholder="Ask a PF2e rules question… (Shift+Enter for newline)"
+      rows="1"
+    ></textarea>
+    <button id="send" onclick="sendMessage()" title="Send">➤</button>
+  </div>
+  <div class="hint">Answers are AI-generated · Always verify with official Pathfinder 2e rulebooks · <a href="/stats" target="_blank" style="color:var(--text-dim)">KB stats</a></div>
+</footer>
+
+<script>
+  const API = '';
+  const history = [];
+  let isStreaming = false;
+  let currentEdition = 'both';  // 'both' | 'remaster' | 'legacy'
+
+  // ── Edition filter ──────────────────────────────────────────────────────────
+  function setEdition(ed) {
+    currentEdition = ed;
+    ['both', 'remaster', 'legacy'].forEach(e => {
+      const pill = document.getElementById(`pill-${e}`);
+      pill.className = `edition-pill${ed === e ? ` active-${e}` : ''}`;
+    });
+  }
+
+  // ── Health check ─────────────────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${API}/health`);
+      const d = await r.json();
+      const dot = document.getElementById('statusDot');
+      dot.classList.toggle('ok',  d.vector_store_ready);
+      dot.classList.toggle('err', !d.vector_store_ready);
+      dot.title = d.vector_store_ready ? `Ready · ${d.collection}` : 'Vector store empty';
+    } catch {}
+  }
+  checkHealth();
+
+  // ── Auto-resize ───────────────────────────────────────────────────────────────
+  const textarea = document.getElementById('input');
+  textarea.addEventListener('input', () => {
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 200) + 'px';
+  });
+  textarea.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+
+  // ── Suggestions ───────────────────────────────────────────────────────────────
+  function submitSuggestion(el, editionOverride) {
+    if (editionOverride) setEdition(editionOverride);
+    textarea.value = el.textContent.trim();
+    sendMessage();
+  }
+
+  // ── Message rendering ─────────────────────────────────────────────────────────
+  function hideWelcome() {
+    const w = document.getElementById('welcome');
+    if (w) w.remove();
+  }
+
+  function editionBadgeHTML(edition) {
+    if (!edition || edition === 'both') return '';
+    const labels = { remaster: '🔵 REMASTER', legacy: '🟡 LEGACY' };
+    const cls    = { remaster: 'badge-remaster', legacy: 'badge-legacy' };
+    return `<div class="edition-badge ${cls[edition]}">${labels[edition]}</div>`;
+  }
+
+  function appendMessage(role, content, sources = [], editionFilter = null) {
+    hideWelcome();
+    const msgs = document.getElementById('messages');
+    const div  = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = role === 'user' ? 'You' : 'PF2';
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (role === 'bot') {
+      if (editionFilter && editionFilter !== 'both') {
+        bubble.innerHTML = editionBadgeHTML(editionFilter);
+      }
+      bubble.innerHTML += marked.parse(content || '');
+
+      if (sources.length > 0) {
+        const row = document.createElement('div');
+        row.className = 'sources-row';
+
+        const btn = document.createElement('button');
+        btn.className = 'sources-btn';
+        btn.textContent = `📚 ${sources.length} source${sources.length > 1 ? 's' : ''}`;
+
+        if (editionFilter && editionFilter !== 'both') {
+          const filterTag = document.createElement('span');
+          filterTag.className = 'filter-used';
+          filterTag.textContent = editionFilter === 'remaster' ? '🔵 Remaster only' : '🟡 Legacy only';
+          row.appendChild(filterTag);
+        }
+
+        const list = document.createElement('div');
+        list.className = 'sources-list';
+
+        sources.forEach((s, i) => {
+          const item   = document.createElement('div');
+          const edCls  = `edition-${s.edition || 'both'}`;
+          const badge  = s.edition === 'remaster' ? '🔵' : s.edition === 'legacy' ? '🟡' : '⚪';
+          const aonUrl = s.url || `https://2e.aonprd.com/Search.aspx?query=${encodeURIComponent(s.name || '')}`;
+          item.className = `source-item ${edCls}`;
+          item.innerHTML = `
+            <strong>${i+1}. ${badge} ${s.name || '?'}</strong>
+            <span class="source-meta"> — ${s.content_type} | ${s.book_name || s.source}${s.book_code ? ' (' + s.book_code + ')' : ''} · <a href="${aonUrl}" target="_blank">AoN ↗</a></span>
+          `;
+          list.appendChild(item);
+        });
+
+        btn.addEventListener('click', () => list.classList.toggle('open'));
+        row.appendChild(btn);
+        bubble.appendChild(row);
+        bubble.appendChild(list);
+      }
+    } else {
+      bubble.textContent = content;
+    }
+
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return { div, bubble };
+  }
+
+  function appendTyping() {
+    hideWelcome();
+    const msgs = document.getElementById('messages');
+    const div  = document.createElement('div');
+    div.className = 'message bot';
+    div.id = 'typingIndicator';
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = 'PF2';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+    return div;
+  }
+
+  // ── Send message ──────────────────────────────────────────────────────────────
+  async function sendMessage() {
+    if (isStreaming) return;
+    const q = textarea.value.trim();
+    if (!q) return;
+
+    isStreaming = true;
+    document.getElementById('send').disabled = true;
+    textarea.value = '';
+    textarea.style.height = 'auto';
+
+    const editionForRequest = currentEdition === 'both' ? null : currentEdition;
+    appendMessage('user', q);
+    history.push({ role: 'user', content: q });
+
+    const provider   = document.getElementById('providerSelect').value;
+    const typingEl   = appendTyping();
+    let fullAnswer   = '';
+    let sources      = [];
+    let editionFilter = editionForRequest;
+
+    try {
+      const resp = await fetch(`${API}/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          history:  history.slice(0, -1),
+          provider,
+          edition:  editionForRequest,
+        }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        throw new Error(err.detail || 'Server error');
+      }
+
+      typingEl.remove();
+      const msgs = document.getElementById('messages');
+      // Create the bot message shell (sources appended after stream)
+      const div  = document.createElement('div');
+      div.className = 'message bot';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = 'PF2';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      if (editionForRequest) bubble.innerHTML = editionBadgeHTML(editionForRequest);
+      div.appendChild(avatar);
+      div.appendChild(bubble);
+      msgs.appendChild(div);
+
+      const reader  = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const raw = line.slice(6).trim();
+          if (raw === '[DONE]') break;
+          try {
+            const ev = JSON.parse(raw);
+            if (ev.type === 'token') {
+              fullAnswer += ev.content;
+              // Re-render: preserve badge + new markdown
+              const badge = editionForRequest ? editionBadgeHTML(editionForRequest) : '';
+              bubble.innerHTML = badge + marked.parse(fullAnswer);
+              msgs.scrollTop = msgs.scrollHeight;
+            } else if (ev.type === 'sources') {
+              sources = ev.content;
+            } else if (ev.type === 'edition_filter') {
+              editionFilter = ev.content;
+            }
+          } catch {}
+        }
+      }
+
+      // Append sources to bubble
+      if (sources.length > 0) {
+        const row = document.createElement('div');
+        row.className = 'sources-row';
+        const btn = document.createElement('button');
+        btn.className = 'sources-btn';
+        btn.textContent = `📚 ${sources.length} source${sources.length > 1 ? 's' : ''}`;
+
+        if (editionFilter) {
+          const filterTag = document.createElement('span');
+          filterTag.className = 'filter-used';
+          filterTag.textContent = editionFilter === 'remaster' ? '🔵 Remaster only' : '🟡 Legacy only';
+          row.appendChild(filterTag);
+        }
+
+        const list = document.createElement('div');
+        list.className = 'sources-list';
+        sources.forEach((s, i) => {
+          const item = document.createElement('div');
+          const edCls  = `edition-${s.edition || 'both'}`;
+          const badge  = s.edition === 'remaster' ? '🔵' : s.edition === 'legacy' ? '🟡' : '⚪';
+          const aonUrl = s.url || `https://2e.aonprd.com/Search.aspx?query=${encodeURIComponent(s.name || '')}`;
+          item.className = `source-item ${edCls}`;
+          item.innerHTML = `
+            <strong>${i+1}. ${badge} ${s.name || '?'}</strong>
+            <span class="source-meta"> — ${s.content_type || 'rule'} | ${s.book_name || s.source}${s.book_code ? ' (' + s.book_code + ')' : ''} · <a href="${aonUrl}" target="_blank">AoN ↗</a></span>
+          `;
+          list.appendChild(item);
+        });
+        btn.addEventListener('click', () => list.classList.toggle('open'));
+        row.appendChild(btn);
+        bubble.appendChild(row);
+        bubble.appendChild(list);
+      }
+
+      history.push({ role: 'assistant', content: fullAnswer });
+
+    } catch (err) {
+      typingEl.remove();
+      appendMessage('bot', `⚠️ **Error:** ${err.message}\n\nMake sure the backend is running and the vector store is populated.`);
+    } finally {
+      isStreaming = false;
+      document.getElementById('send').disabled = false;
+      textarea.focus();
+    }
+  }
+</script>
+</body>
+</html>

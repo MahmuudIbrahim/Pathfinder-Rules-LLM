@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc -l \"c:\\\\Users\\\\Mahmuud\\\\Documents\\\\Pathfinder Rules LLM/data/chroma\"*)",
+      "Bash(.venv/Scripts/python -c ':*)",
+      "Bash(.venv/Scripts/python -m ingestion.pipeline --help)"
+    ]
+  }
+}

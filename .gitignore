@@ -1,0 +1,32 @@
+# ─── Secrets — NEVER commit these ────────────────────────────────────────────
+.env
+# .env.example is intentionally NOT ignored — it is safe to commit as a template
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# ─── Data / vector store (large — rebuild with ingestion pipeline) ────────────
+data/chroma/
+data/raw/
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ─── IDEs ─────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
